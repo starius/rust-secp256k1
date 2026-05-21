@@ -13,7 +13,7 @@ use std;
 
 use crate::ffi::{self, CPtr};
 use crate::{
-    from_hex, schnorr, Error, Keypair, PublicKey, Scalar, Secp256k1, SecretKey, Signing,
+    from_hex, schnorr, Error, Keypair, Message, PublicKey, Scalar, Secp256k1, SecretKey, Signing,
     Verification, XOnlyPublicKey,
 };
 
@@ -1027,10 +1027,11 @@ impl AggregatedSignature {
         self,
         secp: &Secp256k1<C>,
         aggregate_key: &XOnlyPublicKey,
-        message: &[u8],
+        message: &[u8; 32],
     ) -> Result<schnorr::Signature, Error> {
         let sig = schnorr::Signature::from_slice(&self.0)?;
-        secp.verify_schnorr(&sig, message, aggregate_key)
+        let message = Message::from_digest(*message);
+        secp.verify_schnorr(&sig, &message, aggregate_key)
             .map(|_| sig)
             .map_err(|_| Error::IncorrectSignature)
     }
@@ -1386,7 +1387,7 @@ mod tests {
     #[cfg(feature = "std")]
     #[cfg(feature = "rand")]
     fn session_secret_rand() {
-        let mut rng = rand::rng();
+        let mut rng = rand::thread_rng();
         let session_secrand = SessionSecretRand::from_rng(&mut rng);
         let session_secrand1 = SessionSecretRand::from_rng(&mut rng);
         assert_ne!(session_secrand.to_byte_array(), [0; 32]); // with overwhelming probability
@@ -1414,7 +1415,7 @@ mod tests {
     #[cfg(feature = "rand")]
     fn key_agg_cache() {
         let secp = Secp256k1::new();
-        let mut rng = rand::rng();
+        let mut rng = rand::thread_rng();
 
         let (_seckey1, pubkey1) = secp.generate_keypair(&mut rng);
         let seckey2 = SecretKey::new(&mut rng);
@@ -1435,7 +1436,7 @@ mod tests {
     #[cfg(feature = "rand")]
     fn key_agg_cache_tweaking() {
         let secp = Secp256k1::new();
-        let mut rng = rand::rng();
+        let mut rng = rand::thread_rng();
 
         let (_seckey1, pubkey1) = secp.generate_keypair(&mut rng);
         let seckey2 = SecretKey::new(&mut rng);
@@ -1481,7 +1482,7 @@ mod tests {
     #[cfg(feature = "rand")]
     fn nonce_generation() {
         let secp = Secp256k1::new();
-        let mut rng = rand::rng();
+        let mut rng = rand::thread_rng();
 
         let (_seckey1, pubkey1) = secp.generate_keypair(&mut rng);
         let seckey2 = SecretKey::new(&mut rng);
@@ -1520,7 +1521,7 @@ mod tests {
     #[cfg(feature = "rand")]
     fn aggregated_nonce() {
         let secp = Secp256k1::new();
-        let mut rng = rand::rng();
+        let mut rng = rand::thread_rng();
 
         let (_seckey1, pubkey1) = secp.generate_keypair(&mut rng);
         let seckey2 = SecretKey::new(&mut rng);
@@ -1568,7 +1569,7 @@ mod tests {
     #[cfg(feature = "rand")]
     fn session_and_partial_signing() {
         let secp = Secp256k1::new();
-        let mut rng = rand::rng();
+        let mut rng = rand::thread_rng();
 
         let (seckey1, pubkey1) = secp.generate_keypair(&mut rng);
         let seckey2 = SecretKey::new(&mut rng);
@@ -1621,7 +1622,7 @@ mod tests {
     #[cfg(feature = "rand")]
     fn signature_aggregation_and_verification() {
         let secp = Secp256k1::new();
-        let mut rng = rand::rng();
+        let mut rng = rand::thread_rng();
 
         let (seckey1, pubkey1) = secp.generate_keypair(&mut rng);
         let seckey2 = SecretKey::new(&mut rng);
@@ -1657,19 +1658,20 @@ mod tests {
 
         // Test assume_valid
         let schnorr_sig = aggregated_signature.assume_valid();
-        secp.verify_schnorr(&schnorr_sig, msg, &agg_pk).unwrap();
+        let schnorr_msg = Message::from_digest(*msg);
+        secp.verify_schnorr(&schnorr_sig, &schnorr_msg, &agg_pk).unwrap();
 
         // Test with wrong aggregate (repeated sigs)
         let aggregated_signature = session.partial_sig_agg(&[&partial_sign1, &partial_sign1]);
         aggregated_signature.verify(&secp, &agg_pk, msg).unwrap_err();
         let schnorr_sig = aggregated_signature.assume_valid();
-        secp.verify_schnorr(&schnorr_sig, msg, &agg_pk).unwrap_err();
+        secp.verify_schnorr(&schnorr_sig, &schnorr_msg, &agg_pk).unwrap_err();
 
         // Test with swapped sigs -- this will work. Unlike keys, sigs are not ordered.
         let aggregated_signature = session.partial_sig_agg(&[&partial_sign2, &partial_sign1]);
         aggregated_signature.verify(&secp, &agg_pk, msg).unwrap();
         let schnorr_sig = aggregated_signature.assume_valid();
-        secp.verify_schnorr(&schnorr_sig, msg, &agg_pk).unwrap();
+        secp.verify_schnorr(&schnorr_sig, &schnorr_msg, &agg_pk).unwrap();
     }
 
     #[test]
@@ -1678,7 +1680,7 @@ mod tests {
     #[should_panic(expected = "Cannot aggregate an empty slice of partial signatures")]
     fn partial_sig_agg_empty_panic() {
         let secp = Secp256k1::new();
-        let mut rng = rand::rng();
+        let mut rng = rand::thread_rng();
 
         let (_seckey1, pubkey1) = secp.generate_keypair(&mut rng);
         let seckey2 = SecretKey::new(&mut rng);
