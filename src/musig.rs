@@ -5,9 +5,8 @@
 //! The documentation in this module is for reference and may not be sufficient
 //! for advanced use-cases. A full description of the C API usage along with security considerations
 //! can be found in [C-musig.md](secp256k1-sys/depend/secp256k1/src/modules/musig/musig.md).
-use core;
-use core::fmt;
 use core::mem::MaybeUninit;
+use core::{self, fmt};
 #[cfg(feature = "std")]
 use std;
 
@@ -1602,12 +1601,42 @@ mod tests {
         let partial_sign2 = session.partial_sign(&secp, sec_nonce2, &keypair2, &key_agg_cache);
 
         // Test partial signature verification
-        assert!(session.partial_verify(&secp, &key_agg_cache, &partial_sign1, &pub_nonce1, pubkey1));
-        assert!(session.partial_verify(&secp, &key_agg_cache, &partial_sign2, &pub_nonce2, pubkey2));
+        assert!(session.partial_verify(
+            &secp,
+            &key_agg_cache,
+            &partial_sign1,
+            &pub_nonce1,
+            pubkey1
+        ));
+        assert!(session.partial_verify(
+            &secp,
+            &key_agg_cache,
+            &partial_sign2,
+            &pub_nonce2,
+            pubkey2
+        ));
         // Test that they are invalid if you switch keys
-        assert!(!session.partial_verify(&secp, &key_agg_cache, &partial_sign2, &pub_nonce2, pubkey1));
-        assert!(!session.partial_verify(&secp, &key_agg_cache, &partial_sign2, &pub_nonce1, pubkey2));
-        assert!(!session.partial_verify(&secp, &key_agg_cache, &partial_sign2, &pub_nonce1, pubkey1));
+        assert!(!session.partial_verify(
+            &secp,
+            &key_agg_cache,
+            &partial_sign2,
+            &pub_nonce2,
+            pubkey1
+        ));
+        assert!(!session.partial_verify(
+            &secp,
+            &key_agg_cache,
+            &partial_sign2,
+            &pub_nonce1,
+            pubkey2
+        ));
+        assert!(!session.partial_verify(
+            &secp,
+            &key_agg_cache,
+            &partial_sign2,
+            &pub_nonce1,
+            pubkey1
+        ));
 
         // Test PartialSignature serialization/deserialization
         let serialized_partial_sig = partial_sign1.serialize();
