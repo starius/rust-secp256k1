@@ -1279,29 +1279,28 @@ impl Session {
     ///
     /// ```rust
     /// # #[cfg(feature = "rand-std")] {
-    /// # use secp256k1::{KeyAggCache, Secp256k1, SecretKey, Keypair, PublicKey, SessionSecretRand, AggregatedNonce, Session};
+    /// # use secp256k1::{Secp256k1, SecretKey, Keypair, PublicKey};
+    /// # use secp256k1::musig::{AggregatedNonce, KeyAggCache, PartialSignature, Session, SessionSecretRand};
     /// # let secp = Secp256k1::new();
     /// # let sk1 = SecretKey::new(&mut rand::thread_rng());
     /// # let pub_key1 = PublicKey::from_secret_key(&secp, &sk1);
     /// # let sk2 = SecretKey::new(&mut rand::thread_rng());
     /// # let pub_key2 = PublicKey::from_secret_key(&secp, &sk2);
     ///
-    /// let key_agg_cache = KeyAggCache::new(&secp, &[pub_key1, pub_key2]);
+    /// let key_agg_cache = KeyAggCache::new(&secp, &[&pub_key1, &pub_key2]);
     /// // The session id must be sampled at random. Read documentation for more details.
     ///
     /// let msg = b"Public message we want to sign!!";
     ///
     /// // Provide the current time for mis-use resistance
     /// let session_secrand1 = SessionSecretRand::from_rng(&mut rand::thread_rng());
-    /// let (mut sec_nonce1, pub_nonce1) = key_agg_cache.nonce_gen(&secp, session_secrand1, pub_key1, msg, None)
-    ///     .expect("non zero session id");
+    /// let (mut sec_nonce1, pub_nonce1) = key_agg_cache.nonce_gen(&secp, session_secrand1, pub_key1, msg, None);
     ///
     /// // Signer two does the same. Possibly on a different device
     /// let session_secrand2 = SessionSecretRand::from_rng(&mut rand::thread_rng());
-    /// let (mut sec_nonce2, pub_nonce2) = key_agg_cache.nonce_gen(&secp, session_secrand2, pub_key2, msg, None)
-    ///     .expect("non zero session id");
+    /// let (mut sec_nonce2, pub_nonce2) = key_agg_cache.nonce_gen(&secp, session_secrand2, pub_key2, msg, None);
     ///
-    /// let aggnonce = AggregatedNonce::new(&secp, &[pub_nonce1, pub_nonce2]);
+    /// let aggnonce = AggregatedNonce::new(&secp, &[&pub_nonce1, &pub_nonce2]);
     ///
     /// let session = Session::new(
     ///     &secp,
@@ -1315,7 +1314,7 @@ impl Session {
     ///     sec_nonce1,
     ///     &Keypair::from_secret_key(&secp, &sk1),
     ///     &key_agg_cache,
-    /// ).unwrap();
+    /// );
     ///
     /// // Other party creates the other partial signature
     /// let partial_sig2 = session.partial_sign(
@@ -1323,16 +1322,16 @@ impl Session {
     ///     sec_nonce2,
     ///     &Keypair::from_secret_key(&secp, &sk2),
     ///     &key_agg_cache,
-    /// ).unwrap();
+    /// );
     ///
-    /// let partial_sigs = [partial_sign1, partial_sign2];
+    /// let partial_sigs = [partial_sig1, partial_sig2];
     /// let partial_sigs_ref: Vec<&PartialSignature> = partial_sigs.iter().collect();
     /// let partial_sigs_ref = partial_sigs_ref.as_slice();
     ///
     /// let aggregated_signature = session.partial_sig_agg(partial_sigs_ref);
     ///
     /// // Get the final schnorr signature
-    /// assert!(aggregated_signature.verify(&secp, &agg_pk, &msg_bytes).is_ok());
+    /// assert!(aggregated_signature.verify(&secp, &key_agg_cache.agg_pk(), msg).is_ok());
     /// # }
     /// ```
     ///
